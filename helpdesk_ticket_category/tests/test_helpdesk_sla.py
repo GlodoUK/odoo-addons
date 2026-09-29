@@ -46,7 +46,10 @@ class HelpdeskSLA(TransactionCase):
             {
                 "name": "SLA",
                 "team_id": cls.helpdesk_team.id,
-                "ticket_categ_ids": [(6, 0, cls.categ_question.ids)],
+                "stage_id": cls.stage_progress.id,
+                "criteria_domain": str(
+                    [("ticket_categ_id", "in", cls.categ_question.ids)]
+                ),
                 "time": 32,
             }
         )
