@@ -20,6 +20,7 @@ addon | version | maintainers | summary
 [helpdesk_account_move_link](helpdesk_account_move_link/) | 20.0.1.0.0 |  | Helpdesk Account Move Link
 [helpdesk_commercial_partner](helpdesk_commercial_partner/) | 20.0.1.0.1 |  | Helpdesk Ticket Commercial Partner
 [helpdesk_portal_new_ticket](helpdesk_portal_new_ticket/) | 20.0.1.0.0 |  | Helpdesk Portal New Ticket
+[helpdesk_portal_new_ticket_category](helpdesk_portal_new_ticket_category/) | 20.0.1.0.0 |  | helpdesk_portal_new_ticket_category
 [helpdesk_portal_reopen](helpdesk_portal_reopen/) | 20.0.1.0.0 |  | Helpdesk Portal Reopen
 [helpdesk_purchase_order_link](helpdesk_purchase_order_link/) | 20.0.1.0.0 |  | Helpdesk Purchase Order Link
 [helpdesk_sale_order_account_move_link](helpdesk_sale_order_account_move_link/) | 20.0.1.0.0 |  | Helpdesk Sale Order Account Move Link
