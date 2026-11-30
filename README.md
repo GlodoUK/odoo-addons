@@ -30,6 +30,7 @@ addon | version | maintainers | summary
 [res_partner_decision_maker](res_partner_decision_maker/) | 20.0.1.0.0 |  | Adds decision maker field to Contact record
 [res_partner_relationship_manager](res_partner_relationship_manager/) | 20.0.1.0.0 |  | res_partner_relationship_manager
 [res_partner_since](res_partner_since/) | 20.0.1.0.0 |  | Adds a 'relationship since' field to the Contact record
+[res_partner_utm](res_partner_utm/) | 20.0.1.0.0 |  | Adds UTM information to Contact record
 [rss](rss/) | 20.0.1.0.0 |  | RSS and Atom feed reader.
 [web_cmd_search](web_cmd_search/) | 20.0.1.0.0 |  | Adds a global command search to quick access records
 
