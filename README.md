@@ -24,6 +24,7 @@ addon | version | maintainers | summary
 [helpdesk_purchase_order_link](helpdesk_purchase_order_link/) | 20.0.1.0.0 |  | Helpdesk Purchase Order Link
 [helpdesk_sale_order_account_move_link](helpdesk_sale_order_account_move_link/) | 20.0.1.0.0 |  | Helpdesk Sale Order Account Move Link
 [helpdesk_sale_order_link](helpdesk_sale_order_link/) | 20.0.1.0.0 |  | Helpdesk Sale Order Link
+[helpdesk_ticket_category](helpdesk_ticket_category/) | 20.0.1.0.0 |  | Helpdesk Ticket Category
 [helpdesk_ticket_escalate](helpdesk_ticket_escalate/) | 20.0.1.0.0 |  | Helpdesk Ticket Escalate
 [res_partner_bank_display_format](res_partner_bank_display_format/) | 20.0.1.0.0 |  | Customise the format of the partner bank
 [res_partner_decision_maker](res_partner_decision_maker/) | 20.0.1.0.0 |  | Adds decision maker field to Contact record
