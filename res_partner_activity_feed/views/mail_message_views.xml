@@ -70,8 +70,10 @@
                                 <field name="date" />
                             </span>
                         </div>
+                        <!-- lifecycle events (order confirmed, invoice paid, ...)
+                             are tracking messages: name the event -->
                         <div
-                            t-if="!record.body.value and record.message_type.raw_value === 'notification' and record.subtype_id.value"
+                            t-if="record.message_type.raw_value === 'tracking' and record.subtype_id.value"
                             class="text-muted fst-italic mt-1"
                         >
                             <field name="subtype_id" />
