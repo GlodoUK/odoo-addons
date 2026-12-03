@@ -4,15 +4,16 @@ from odoo import api, fields, models
 from odoo.exceptions import AccessError
 from odoo.tools.misc import formatLang
 
-# Rail icons per document model; anything unknown gets a generic document
-# icon. Extend alongside FEED_DOCUMENT_MODELS in res_partner.py.
+# Rail icons (Material Symbols names) per document model; anything unknown
+# gets a generic document icon. Extend alongside FEED_DOCUMENT_MODELS in
+# res_partner.py.
 FEED_ICONS = {
-    "crm.lead": "fa-star-o",
-    "sale.order": "fa-shopping-cart",
-    "purchase.order": "fa-shopping-basket",
-    "account.move": "fa-file-text-o",
-    "stock.picking": "fa-truck",
-    "helpdesk.ticket": "fa-life-ring",
+    "crm.lead": "star",
+    "sale.order": "shopping_cart",
+    "purchase.order": "shopping_basket",
+    "account.move": "article",
+    "stock.picking": "local_shipping",
+    "helpdesk.ticket": "support",
 }
 
 # (amount field, currency field) shown next to feed cards of these models.
@@ -80,11 +81,11 @@ class MailMessage(models.Model):
     def _compute_activity_feed_icon(self):
         for message in self:
             if message.model and message.model != "res.partner":
-                icon = FEED_ICONS.get(message.model, "fa-file-text-o")
+                icon = FEED_ICONS.get(message.model, "article")
             elif message.message_type in ("email", "email_outgoing"):
-                icon = "fa-envelope-o"
+                icon = "mail"
             elif message.activity_feed_is_note:
-                icon = "fa-pencil"
+                icon = "edit"
             else:
-                icon = "fa-comments-o"
+                icon = "forum"
             message.activity_feed_icon = icon

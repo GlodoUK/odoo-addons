@@ -29,7 +29,8 @@
                             t-att-class="'o_activity_feed_bubble' + (record.activity_feed_is_note.raw_value ? ' o_activity_feed_bubble_note' : '')"
                         >
                             <i
-                                t-attf-class="fa #{record.activity_feed_icon.raw_value}"
+                                class="oi"
+                                t-att-data-icon="record.activity_feed_icon.raw_value"
                                 role="img"
                                 aria-label="Activity type"
                             />
@@ -61,7 +62,7 @@
                             </span>
                             <span
                                 t-if="record.activity_feed_summary.value"
-                                class="badge rounded-pill text-bg-light text-nowrap"
+                                class="badge rounded-pill text-bg-secondary text-nowrap"
                             >
                                 <field name="activity_feed_summary" />
                             </span>
@@ -78,8 +79,10 @@
                         <div t-if="record.subject.value" class="fw-bold mt-1">
                             <field name="subject" />
                         </div>
+                        <!-- a tracking message's body only holds the tracked
+                             changes, which the feed leaves out -->
                         <div
-                            t-if="record.body.value"
+                            t-if="record.body.value and record.message_type.raw_value !== 'tracking'"
                             class="o_activity_feed_body mt-1"
                             t-out="record.body.value"
                         />

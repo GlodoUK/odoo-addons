@@ -1,6 +1,9 @@
 from odoo import Command
 from odoo.tests.common import TransactionCase, tagged
 
+# What mail renders into the body of a tracking message
+TRACKING_BODY = "<div>Before → <b>After</b> <i>(Name)</i></div>"
+
 
 @tagged("post_install", "-at_install")
 class TestActivityFeed(TransactionCase):
@@ -42,19 +45,10 @@ class TestActivityFeed(TransactionCase):
         self.assertIn(message, self._feed(self.company))
 
     def test_tracking_message_excluded(self):
-        field = self.env["ir.model.fields"]._get("res.partner", "name")
         message = self._message(
             self.company,
-            body="<p>Name changed</p>",
-            tracking_value_ids=[
-                Command.create(
-                    {
-                        "field_id": field.id,
-                        "old_value_char": "Before",
-                        "new_value_char": "After",
-                    }
-                )
-            ],
+            body=TRACKING_BODY,
+            message_type="tracking",
         )
         self.assertNotIn(message, self._feed(self.company))
 
@@ -101,6 +95,18 @@ class TestActivityFeed(TransactionCase):
         )
         self.assertIn(note, self._feed(self.company))
 
+    def test_creation_subtype_message_excluded(self):
+        if "crm.lead" not in self.env:
+            self.skipTest("crm is not installed")
+        lead = self.env["crm.lead"].create(
+            {"name": "Feed Test Lead", "partner_id": self.contact.id}
+        )
+        created = lead.message_ids.filtered(
+            lambda m: m.subtype_id == self.env.ref("crm.mt_lead_create")
+        )
+        self.assertTrue(created)
+        self.assertFalse(created & self._feed(self.company))
+
     def test_user_notification_excluded(self):
         message = self._message(
             self.company,
@@ -139,23 +145,13 @@ class TestActivityFeed(TransactionCase):
         if not subtype:
             self.skipTest("sale is not installed")
         order = self.env["sale.order"].create({"partner_id": self.company.id})
-        field = self.env["ir.model.fields"]._get("sale.order", "state")
         message = self.env["mail.message"].create(
             {
                 "model": "sale.order",
                 "res_id": order.id,
-                "message_type": "notification",
+                "message_type": "tracking",
                 "subtype_id": subtype.id,
-                "body": "",
-                "tracking_value_ids": [
-                    Command.create(
-                        {
-                            "field_id": field.id,
-                            "old_value_char": "Quotation",
-                            "new_value_char": "Sales Order",
-                        }
-                    )
-                ],
+                "body": TRACKING_BODY,
             }
         )
         self.assertIn(message, self._feed(self.company))

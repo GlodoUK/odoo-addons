@@ -17,8 +17,8 @@ FEED_DOCUMENT_MODELS = [
 ]
 
 # Lifecycle-event subtypes admitted into the feed even though their messages
-# are tracking messages with blank bodies. Resolved with
-# raise_if_not_found=False, so missing modules are simply skipped.
+# are tracking messages. Resolved with raise_if_not_found=False, so missing
+# modules are simply skipped.
 FEED_EVENT_SUBTYPES = [
     "sale.mt_order_sent",
     "sale.mt_order_confirmed",
@@ -29,6 +29,16 @@ FEED_EVENT_SUBTYPES = [
     "account.mt_invoice_paid",
     "crm.mt_lead_won",
     "crm.mt_lead_lost",
+]
+
+# Subtypes that models with a _creation_subtype() post their "<Document>
+# created" message with. Kept out of the feed like any other automated log
+# note. Resolved with raise_if_not_found=False, so missing modules are simply
+# skipped.
+FEED_CREATION_SUBTYPES = [
+    "crm.mt_lead_create",
+    "account.mt_invoice_created",
+    "helpdesk.mt_ticket_new",
 ]
 
 
@@ -89,13 +99,12 @@ class ResPartner(models.Model):
         field-tracking messages, no automated log notes ("Sales Order
         created" and friends), no blank bodies unless there is an
         attachment. Lifecycle-event messages (FEED_EVENT_SUBTYPES) are
-        admitted despite being blank-bodied tracking messages."""
+        admitted despite being tracking messages."""
         domain = Domain(
             [
-                ("message_type", "!=", "user_notification"),
-                ("tracking_value_ids", "=", False),
-                # models with a _creation_subtype() post their creation
-                # message with this marker div around the body
+                ("message_type", "not in", ("user_notification", "tracking")),
+                # creation messages posted before 20.0 by models with a
+                # _creation_subtype() carry this marker div around the body
                 ("body", "not like", 'summary="o_mail_notification"'),
                 "|",
                 ("attachment_ids", "!=", False),
@@ -116,14 +125,26 @@ class ResPartner(models.Model):
                     ("subtype_id", "=", mt_note_id),
                 ]
             )
-        event_subtype_ids = [
-            subtype.id
-            for xmlid in FEED_EVENT_SUBTYPES
-            if (subtype := self.env.ref(xmlid, raise_if_not_found=False))
-        ]
+        # creation messages of models with a _creation_subtype()
+        creation_subtype_ids = self._activity_feed_subtype_ids(FEED_CREATION_SUBTYPES)
+        if creation_subtype_ids:
+            domain &= ~Domain(
+                [
+                    ("message_type", "=", "notification"),
+                    ("subtype_id", "in", creation_subtype_ids),
+                ]
+            )
+        event_subtype_ids = self._activity_feed_subtype_ids(FEED_EVENT_SUBTYPES)
         if event_subtype_ids:
             domain |= Domain("subtype_id", "in", event_subtype_ids)
         return domain
+
+    def _activity_feed_subtype_ids(self, xmlids):
+        return [
+            subtype.id
+            for xmlid in xmlids
+            if (subtype := self.env.ref(xmlid, raise_if_not_found=False))
+        ]
 
     def action_activity_feed(self):
         self.ensure_one()

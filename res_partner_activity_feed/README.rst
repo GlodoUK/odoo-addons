@@ -21,6 +21,8 @@ Extending
 
 To pull another model into the feed, extend
 ``FEED_DOCUMENT_MODELS``/``FEED_EVENT_SUBTYPES`` or override
-``res.partner._activity_feed_domains()``. Card icons and amount summaries
+``res.partner._activity_feed_domains()``. If the model has a
+``_creation_subtype()``, add that subtype to ``FEED_CREATION_SUBTYPES`` to
+keep its "created" messages out of the feed. Card icons and amount summaries
 are configured in ``FEED_ICONS`` and ``FEED_SUMMARIES`` on
 ``mail.message``.
