@@ -169,6 +169,12 @@ class AutopilotSaleOrder(models.Model):
         _logger.info("Sale EDI %s: %s", self.backend_id.name, body)
         self.odoo_id.message_post(body=body)
         self.backend_id.message_post(body=body)
+        if self.backend_id.confirm_activity:
+            self.odoo_id.activity_schedule(
+                act_type_xmlid="autopilot_sale.mail_activity_type_review_import",
+                note=reason,
+                user_id=self.backend_id.confirm_activity_user_id.id,
+            )
 
     def _acknowledge(self):
         for binding in self:

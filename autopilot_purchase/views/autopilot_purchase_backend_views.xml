@@ -14,6 +14,27 @@
                         groups="purchase.group_purchase_manager"
                         invisible="not connection_id"
                     />
+                    <button
+                        name="action_import_asns"
+                        type="object"
+                        string="Import Despatch Notes"
+                        groups="purchase.group_purchase_manager"
+                        invisible="not supports_asn or not connection_id"
+                    />
+                    <button
+                        name="action_import_invoices"
+                        type="object"
+                        string="Import Invoices"
+                        groups="purchase.group_purchase_manager"
+                        invisible="not supports_invoice or not connection_id"
+                    />
+                    <button
+                        name="action_upload_file"
+                        type="object"
+                        string="Upload File"
+                        groups="purchase.group_purchase_manager"
+                        invisible="not supports_asn and not supports_invoice"
+                    />
                 </header>
                 <sheet>
                     <div class="oe_button_box" name="button_box">
@@ -41,6 +62,32 @@
                                 string="Files"
                             />
                         </button>
+                        <button
+                            name="action_view_asn_files"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="fa-truck"
+                            invisible="not supports_asn"
+                        >
+                            <field
+                                name="asn_file_count"
+                                widget="statinfo"
+                                string="Despatch Notes"
+                            />
+                        </button>
+                        <button
+                            name="action_view_invoice_files"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="fa-file-text-o"
+                            invisible="not supports_invoice"
+                        >
+                            <field
+                                name="invoice_file_count"
+                                widget="statinfo"
+                                string="Invoices"
+                            />
+                        </button>
                     </div>
                     <widget
                         name="web_ribbon"
@@ -54,6 +101,8 @@
                         </h1>
                     </div>
                     <field name="active" invisible="1" />
+                    <field name="supports_asn" invisible="1" />
+                    <field name="supports_invoice" invisible="1" />
                     <group>
                         <group>
                             <field name="dialect" />
@@ -77,12 +126,53 @@
                         </group>
                     </group>
                     <notebook>
+                        <page
+                            string="Inbound"
+                            name="inbound"
+                            invisible="not connection_id or (not supports_asn and not supports_invoice)"
+                        >
+                            <group>
+                                <field name="import_after" />
+                                <field
+                                    name="asn_import_path"
+                                    string="Despatch Notes Source"
+                                    invisible="not supports_asn"
+                                />
+                                <field
+                                    name="asn_import_processed_path"
+                                    string="Despatch Notes Processed"
+                                    invisible="not supports_asn or import_after != 'move'"
+                                    required="asn_import_path and import_after == 'move'"
+                                />
+                                <field
+                                    name="invoice_import_path"
+                                    string="Invoices Source"
+                                    invisible="not supports_invoice"
+                                />
+                                <field
+                                    name="invoice_import_processed_path"
+                                    string="Invoices Processed"
+                                    invisible="not supports_invoice or import_after != 'move'"
+                                    required="invoice_import_path and import_after == 'move'"
+                                />
+                            </group>
+                        </page>
                         <page string="Other Info" name="other_info">
                             <group>
                                 <group string="Job Channels" name="channels">
                                     <field
                                         name="order_export_channel"
                                         placeholder="root"
+                                    />
+                                    <field
+                                        name="asn_import_channel"
+                                        placeholder="root"
+                                        invisible="not supports_asn"
+                                    />
+                                    <field
+                                        name="invoice_import_channel"
+                                        placeholder="root"
+                                        invisible="not supports_invoice"
                                     />
                                 </group>
                                 <group

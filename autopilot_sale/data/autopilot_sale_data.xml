@@ -8,4 +8,12 @@
         <field name="interval_number" eval="1" />
         <field name="interval_type">days</field>
     </record>
+
+    <record id="mail_activity_type_review_import" model="mail.activity.type">
+        <field name="name">Review EDI Order</field>
+        <field name="summary">Confirm imported order</field>
+        <field name="icon">fa-flag</field>
+        <field name="decoration_type">warning</field>
+        <field name="res_model">sale.order</field>
+    </record>
 </odoo>

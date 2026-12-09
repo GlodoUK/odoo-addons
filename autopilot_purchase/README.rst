@@ -6,7 +6,9 @@ Sends your confirmed purchase orders to a vendor as files, in the vendor's own
 format. No more retyping orders into a portal or emailing spreadsheets. Confirm
 the order in Odoo and it goes.
 
-It only sends. Acknowledgements, receipts and invoices don't come back this way.
+It can also pick up despatch notes and invoices the vendor sends back, but
+only where the dialect handles them. The engine fetches and keeps the files;
+what they do in Odoo is entirely the dialect's.
 
 The shared work lives here: knowing which orders to send, when, where, and what
 happened. Each vendor's format is a small *dialect* module, such as
@@ -49,6 +51,19 @@ An order is only ever sent once. If something goes wrong:
 Failures show on the file, on the order's EDI button and in
 **Integrations & Connections > Activity**.
 
+Files sent back
+===============
+
+Where the dialect supports them, an **Inbound** tab sets where despatch notes
+and invoices are picked up, and what happens to them after: moved to a
+processed folder, or deleted once copied into Odoo. Every 15 minutes each
+file found becomes an inbound file record, queued as its own job, with the
+same state, **Retry** and **Cancel** as order files. **Upload File** takes
+one by hand, for a vendor who emails them.
+
+The job hands the file to the dialect. Nothing else is built in: no receipt
+is validated and no bill is made unless the dialect does it.
+
 Writing a dialect
 =================
 
@@ -73,3 +88,14 @@ groups from ``_acme_batch`` on the backend::
 
         def _acme_batch(self, bindings):
             return [bindings]  # everything found in a run, in one file
+
+To take files back, opt in per flow (``asn``, ``invoice``) on the backend and
+handle each file. Raise to fail it; the file keeps its error for a retry::
+
+        def _acme_compute_supports_invoice(self):
+            return True
+
+        def _acme_import_invoice(self, file):
+            with file._open() as handle:
+                ...
+            file.purchase_order_ids = orders  # optional, for the record

@@ -68,6 +68,20 @@ class AutopilotSaleBackend(models.Model):
         "nothing, ready to retry. Keep Quotation on Error: a refusal leaves a "
         "quotation, with the reason posted on it and on this backend.",
     )
+    confirm_activity = fields.Boolean(
+        string="Schedule Review Activity",
+        default=True,
+        tracking=True,
+        help="When a confirmation is refused and the quotation kept, schedule "
+        "a review activity on it.",
+    )
+    confirm_activity_user_id = fields.Many2one(
+        "res.users",
+        string="Assign Review To",
+        tracking=True,
+        help="Empty uses the activity type's default user, if any; otherwise "
+        "the activity is left unassigned.",
+    )
 
     # Groups, not users: record rules can only key off groups. Users, not
     # groups, to notify: followers are partners.
@@ -116,6 +130,10 @@ class AutopilotSaleBackend(models.Model):
         "autopilot_sale.order", "backend_id", string="Orders"
     )
     order_count = fields.Integer(compute="_compute_counts")
+    order_unconfirmed_count = fields.Integer(
+        string="Imported, but Unconfirmed",
+        compute="_compute_order_unconfirmed_count",
+    )
     picking_binding_ids = fields.One2many(
         "autopilot_sale.picking", "backend_id", string="Dispatch Notes"
     )
@@ -230,6 +248,24 @@ class AutopilotSaleBackend(models.Model):
             )
             for backend in self:
                 backend[field] = counts.get(backend, 0)
+
+    def _unconfirmed_domain(self):
+        return [
+            ("backend_id", "in", self.ids),
+            ("state", "=", "done"),
+            ("odoo_id.state", "in", ("draft", "sent")),
+        ]
+
+    def _compute_order_unconfirmed_count(self):
+        counts = dict(
+            self.env["autopilot_sale.order"]._read_group(
+                self._unconfirmed_domain(),
+                groupby=["backend_id"],
+                aggregates=["__count"],
+            )
+        )
+        for backend in self:
+            backend.order_unconfirmed_count = counts.get(backend, 0)
 
     @api.model_create_multi
     def create(self, vals_list):
@@ -528,6 +564,13 @@ class AutopilotSaleBackend(models.Model):
 
     def action_view_orders(self):
         return self._action_view(self.env._("Orders"), "autopilot_sale.order")
+
+    def action_view_unconfirmed_orders(self):
+        action = self._action_view(
+            self.env._("Unconfirmed Orders"), "autopilot_sale.order"
+        )
+        action["domain"] = self._unconfirmed_domain()
+        return action
 
     def action_view_pickings(self):
         return self._action_view(self.env._("Dispatch Notes"), "autopilot_sale.picking")

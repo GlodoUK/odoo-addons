@@ -82,7 +82,12 @@ stops a queued one. A failed order is rolled back cleanly.
 * **Confirm, Fail on Error**: if Odoo refuses to confirm, the order fails and
   nothing is kept. Fix the cause and retry.
 * **Confirm, Keep Quotation on Error**: if refused, the quotation stays, with
-  the reason posted on it and on the backend.
+  the reason posted on it and on the backend. Unless **Schedule Review
+  Activity** is off, it also gets a *Review EDI Order* activity, assigned to
+  **Assign Review To** if set.
+
+The backend's **Unconfirmed** button lists imported orders still sitting as
+quotations, whatever the reason.
 
 The acknowledgement is queued inside the order's own job, so an order that
 rolls back never sends one.
