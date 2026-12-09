@@ -84,6 +84,7 @@ addon | version | maintainers | summary
 [res_partner_utm](res_partner_utm/) | 19.0.1.0.0 |  | Adds UTM information to Contact record
 [res_partner_work_phone](res_partner_work_phone/) | 19.0.1.0.0 |  | Adds an additional 'work_number' and 'extension' field to contact
 [rss](rss/) | 19.0.2.0.0 |  | RSS and Atom feed reader.
+[sale_account_accountant_force_invoiced_quantity](sale_account_accountant_force_invoiced_quantity/) | 19.0.1.0.0 |  | Leave quantities invoiced outside Odoo out of the sale accrual reports
 [sale_action_confirm_send](sale_action_confirm_send/) | 19.0.1.0.0 |  | sale_action_confirm_send
 [sale_advance_payment_force_invoiced_quantity](sale_advance_payment_force_invoiced_quantity/) | 19.0.1.0.0 |  | Leave quantities invoiced outside Odoo out of an order's residual
 [sale_advance_payment_transaction](sale_advance_payment_transaction/) | 19.0.1.0.0 |  | Link payments from online transactions to their sale order
