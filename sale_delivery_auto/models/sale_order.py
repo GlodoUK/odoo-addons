@@ -85,11 +85,7 @@ class SaleOrder(models.Model):
             | order.partner_id
             | order.partner_id.commercial_partner_id
         )
-        for partner in partners:
-            carrier = partner.property_delivery_carrier_id.filtered("active")
-            if carrier:
-                return carrier
-        return self.env["delivery.carrier"]
+        return partners.mapped("property_delivery_carrier_id")[:1]
 
     def _delivery_auto_pick_carrier(self):
         self.ensure_one()
