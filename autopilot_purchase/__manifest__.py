@@ -5,7 +5,7 @@
     "author": "Glo Networks",
     "website": "https://github.com/GlodoUK/odoo-addons",
     "category": "Purchases",
-    "version": "19.0.1.1.0",
+    "version": "19.0.1.2.0",
     "depends": [
         "purchase",
         "queue_job",
@@ -17,7 +17,9 @@
         "security/ir.model.access.csv",
         "views/autopilot_purchase_backend_views.xml",
         "views/autopilot_purchase_binding_views.xml",
+        "views/autopilot_purchase_inbound_file_views.xml",
         "views/purchase_order_views.xml",
+        "wizards/autopilot_purchase_upload_wizard_views.xml",
     ],
     "license": "Other proprietary",
 }

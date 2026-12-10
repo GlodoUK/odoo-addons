@@ -63,6 +63,19 @@
                             />
                         </button>
                         <button
+                            name="action_view_unconfirmed_orders"
+                            type="object"
+                            class="oe_stat_button"
+                            icon="fa-exclamation-triangle"
+                            invisible="not order_unconfirmed_count"
+                        >
+                            <field
+                                name="order_unconfirmed_count"
+                                widget="statinfo"
+                                string="Unconfirmed"
+                            />
+                        </button>
+                        <button
                             name="action_view_pickings"
                             type="object"
                             class="oe_stat_button"
@@ -129,6 +142,16 @@
                             <group>
                                 <group string="Import" name="import">
                                     <field name="confirm_policy" />
+                                    <field
+                                        name="confirm_activity"
+                                        invisible="confirm_policy != 'confirm_or_draft'"
+                                    />
+                                    <field
+                                        name="confirm_activity_user_id"
+                                        invisible="confirm_policy != 'confirm_or_draft' or not confirm_activity"
+                                        placeholder="Unassigned"
+                                        options="{'no_create': True}"
+                                    />
                                 </group>
                                 <group string="Tracking" name="utm">
                                     <field name="campaign_id" />

@@ -5,7 +5,7 @@
     "author": "Glo Networks",
     "website": "https://github.com/GlodoUK/odoo-addons",
     "category": "Sales",
-    "version": "19.0.1.2.0",
+    "version": "19.0.1.3.0",
     "depends": [
         "sale_stock",
         "account",
