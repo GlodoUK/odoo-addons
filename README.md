@@ -101,6 +101,7 @@ addon | version | maintainers | summary
 [sale_order_line_product_image](sale_order_line_product_image/) | 19.0.1.0.0 |  | Add an related product image to the sale order line
 [sale_pricelist_customer_ref](sale_pricelist_customer_ref/) | 19.0.1.0.0 |  | Adds customer ref field to pricelist item.
 [sale_product_quotation_only](sale_product_quotation_only/) | 19.0.1.0.0 |  | Sale Product Quotation Only
+[sale_stock_picking_merge](sale_stock_picking_merge/) | 19.0.1.0.0 |  | Show merged pickings on every sale order they serve
 [shoehorn](shoehorn/) | 19.0.1.0.0 |  | Repeatedly and safely bootstrap Odoo databases (odoo shoehorn)
 [stock_inventory_reason](stock_inventory_reason/) | 19.0.1.0.0 |  | Always prompt for an inventory adjustment reason when applying a single Physical Inventory line
 [stock_location_freeze](stock_location_freeze/) | 19.0.1.0.0 |  | Prevent further movements of stock in a given location
