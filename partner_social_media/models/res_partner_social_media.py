@@ -8,7 +8,9 @@ class ResPartnerSocialMediaProvider(models.Model):
     _description = "Social Media Type"
     _inherits = {"res.partner": "partner_id"}
 
-    partner_id = fields.Many2one("res.partner", required=True, index=True)
+    partner_id = fields.Many2one(
+        "res.partner", required=True, index=True, ondelete="cascade"
+    )
     font_awesome = fields.Char()
     url_format = fields.Char()
     extract_regex = fields.Char()
@@ -139,15 +141,17 @@ class ResPartnerSocialMedia(models.Model):
                 }
             }
 
-    @api.model
-    def create(self, vals):
-        if not vals.get("provider_id") and vals.get("website"):
-            provider_id, account = self.env[
-                "res.partner.social.media.provider"
-            ]._extract_provider_and_account_from_url(vals.get("website"))
+    @api.model_create_multi
+    def create(self, vals_list):
+        Provider = self.env["res.partner.social.media.provider"]
+        for vals in vals_list:
+            if not vals.get("provider_id") and vals.get("website"):
+                provider_id, account = Provider._extract_provider_and_account_from_url(
+                    vals.get("website")
+                )
 
-            if provider_id and account:
-                vals["provider_id"] = provider_id.id
-                vals["account"] = account
+                if provider_id and account:
+                    vals["provider_id"] = provider_id.id
+                    vals["account"] = account
 
-        return super().create(vals)
+        return super().create(vals_list)
