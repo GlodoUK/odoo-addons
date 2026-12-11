@@ -17,7 +17,7 @@ class StockPickingMergeWizard(models.TransientModel):
         store=True,
         readonly=False,
         help="All moves will be consolidated into this picking (lowest ID)."
-        " The remaining pickings will be deleted.",
+        " The remaining pickings will be cancelled.",
         domain="[('id', '=', picking_ids)]",
     )
 

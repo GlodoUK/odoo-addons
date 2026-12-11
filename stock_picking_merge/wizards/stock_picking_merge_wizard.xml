@@ -10,7 +10,7 @@
                     <strong>
                     <field name="target_picking_id" nolabel="1" />
                 </strong>
-                    All other selected pickings will be permanently deleted.
+                    All other selected pickings will be cancelled.
                 </div>
 
                 <group string="Selected Pickings" colspan="2">
@@ -36,7 +36,7 @@
                         type="object"
                         string="Confirm Merge"
                         class="btn-primary"
-                        confirm="Are you sure? This is not reversible"
+                        confirm="Merging cannot be undone. The merged transfer stays linked to only one source document: cancelling that document can cancel the whole transfer, including moves from the other documents. Continue?"
                     />
                     <button special="cancel" string="Discard" />
                 </footer>
