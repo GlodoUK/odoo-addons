@@ -1,5 +1,3 @@
-from datetime import datetime, time
-
 import pytz
 
 from odoo import api, fields, models
@@ -11,6 +9,17 @@ class SaleOrder(models.Model):
     show_warning_resource_calendar = fields.Boolean(
         compute="_compute_show_warning_resource_calendar",
         search="_search_show_warning_resource_calendar",
+        string="Calendar Warning",
+    )
+
+    next_dispatch_date = fields.Date(
+        compute="_compute_show_warning_resource_calendar",
+        string="Next Available Dispatch Date",
+    )
+
+    show_warning_resource_calendar_pickings = fields.Boolean(
+        compute="_compute_show_warning_resource_calendar",
+        string="Picking Warning",
     )
 
     @api.depends("commitment_date", "partner_shipping_id.delivery_resource_calendar_id")
@@ -18,6 +27,12 @@ class SaleOrder(models.Model):
         for order in self:
             order.show_warning_resource_calendar = (
                 order._show_warning_resource_calendar()
+            )
+            order.next_dispatch_date = order._get_next_dispatch_date()
+            order.show_warning_resource_calendar_pickings = (
+                any(order.picking_ids.mapped("show_warning_resource_calendar"))
+                if hasattr(order, "picking_ids") and order.picking_ids
+                else False
             )
 
     def _search_show_warning_resource_calendar(self, operator, value):
@@ -37,36 +52,33 @@ class SaleOrder(models.Model):
 
         return [("id", "in", warning_ids)]
 
+    def _get_next_dispatch_date(self):
+        """First date on or after the commitment date the calendar can use."""
+        self.ensure_one()
+
+        calendar = self.partner_shipping_id.delivery_resource_calendar_id
+        if not calendar or not self.commitment_date:
+            return False
+
+        tz = pytz.timezone(calendar.tz or "UTC")
+        check_dt = pytz.utc.localize(self.commitment_date).astimezone(tz)
+        planned = calendar.plan_days(1, check_dt, compute_leaves=True)
+        return planned.astimezone(tz).date() if planned else False
+
     def _show_warning_resource_calendar(self):
         self.ensure_one()
 
-        delivery_resource_calendar_id = (
-            self.partner_shipping_id.delivery_resource_calendar_id
-        )
+        if hasattr(self, "picking_ids") and self.picking_ids:
+            if any(self.picking_ids.mapped("show_warning_resource_calendar")):
+                return True
 
-        if not self.commitment_date or not delivery_resource_calendar_id:
+        calendar = self.partner_shipping_id.delivery_resource_calendar_id
+        if not self.commitment_date or not calendar:
             return False
 
-        cal_tz_name = delivery_resource_calendar_id.tz or "UTC"
-        tz = pytz.timezone(cal_tz_name)
+        check_date = self.commitment_date
 
-        commitment_date = fields.Datetime.context_timestamp(
-            self.with_context(tz=cal_tz_name), self.commitment_date
-        ).date()
+        tz = pytz.timezone(calendar.tz or "UTC")
+        local_day = pytz.utc.localize(check_date).astimezone(tz).date()
 
-        date_start_dt = tz.localize(datetime.combine(commitment_date, time.min))
-
-        date_end_dt = tz.localize(datetime.combine(commitment_date, time.max))
-
-        schedules = self.partner_shipping_id._get_resource_calendar_schedule(
-            date_start_dt, date_end_dt
-        )
-
-        intervals = schedules.get(self.partner_shipping_id)
-
-        if intervals and any(
-            start < date_end_dt and end > date_start_dt for start, end, _ in intervals
-        ):
-            return False
-
-        return True
+        return self._get_next_dispatch_date() != local_day
