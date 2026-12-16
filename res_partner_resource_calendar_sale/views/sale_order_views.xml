@@ -9,10 +9,22 @@
                 <div
                     class="alert alert-danger"
                     role="alert"
-                    invisible="not show_warning_resource_calendar"
+                    invisible="not show_warning_resource_calendar or show_warning_resource_calendar_pickings"
                 >
                     <i class="fa fa-warning me-2" />
-                    <span>Delivery Date is outside the customer's delivery window</span>
+                    <span>Delivery Date is outside the customer's dispatch window.
+                        Next available dispatch date:
+                        <field name="next_dispatch_date" class="oe_inline fw-bold" />
+                    </span>
+                </div>
+                <div
+                    class="alert alert-danger"
+                    role="alert"
+                    invisible="not show_warning_resource_calendar_pickings"
+                >
+                    <i class="fa fa-warning me-2" />
+                    <span
+                    >Picking Deadline/Scheduled date is outside the customer's dispatch window</span>
                 </div>
             </xpath>
         </field>

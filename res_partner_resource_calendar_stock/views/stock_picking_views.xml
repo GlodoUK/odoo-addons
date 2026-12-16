@@ -12,7 +12,11 @@
                     invisible="not show_warning_resource_calendar"
                 >
                     <i class="fa fa-warning me-2" />
-                    <span>Deadline is outside the customer's delivery window</span>
+                    <span
+                    >Deadline/Scheduled date is outside the customer's dispatch window.
+                        Next available dispatch date:
+                        <field name="next_dispatch_date" class="oe_inline fw-bold" />
+                    </span>
                 </div>
             </xpath>
         </field>
