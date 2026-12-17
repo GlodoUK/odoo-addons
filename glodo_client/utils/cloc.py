@@ -18,9 +18,27 @@ DEFAULT_EXCLUDE_INCLUDE_TESTS = [
 class CustomCloc(Cloc):
     def summary(self):
         return {
-            "code": dict(self.code),
-            "errors": {m: dict(files) for m, files in self.errors.items()},
+            "code": self.code,
+            "errors": {
+                module: {
+                    self._item_name(module, item): error
+                    for item, error in items.items()
+                }
+                for module, items in self.errors.items()
+            },
         }
+
+    @staticmethod
+    def _item_name(module, item):
+        """Core identifies database records by (model, id, name), JSON needs a string."""
+        if not isinstance(item, tuple):
+            return item
+        model, res_id, name = item
+        if model == "ir.ui.view":
+            return f"/{module}/views/{name}.xml"
+        if model == "ir.attachment":
+            return name
+        return f"{model}/{res_id}: {name}"
 
     def count_modules(self, env):
         try:
@@ -46,7 +64,7 @@ class CustomCloc(Cloc):
 
     # fmt: off
     # pylint: disable=broad-except,except-pass
-    # ruff: noqa: E501
+    # ruff: noqa: BLE001, E501, S110
     def count_path(self, path, exclude=None):
         path = path.rstrip('/')
         exclude_list = []

@@ -6,33 +6,57 @@ Odoo instance. Most endpoints require AES-GCM authentication using
 the shared secret established during enrollment.
 """
 
-import json
 import logging
 import time
+from contextlib import contextmanager
 
-from werkzeug.exceptions import BadRequest, Forbidden, NotFound
+import psycopg2
+from werkzeug.exceptions import BadRequest, Forbidden, HTTPException, NotFound
 
-import odoo
-from odoo import SUPERUSER_ID, api
+from odoo import SUPERUSER_ID, api, release
 from odoo.http import Controller, request, route
+from odoo.modules.db import list_dbs
 from odoo.modules.registry import Registry
-from odoo.service.db import list_dbs
 
 from ..utils.cloc import CustomCloc
-from ..utils.crypto import (
-    get_client_config,
-    glodo_authenticated,
-)
+from ..utils.crypto import get_client_config, glodo_authenticated
 
 _logger = logging.getLogger(__name__)
 
 
-def get_db_registry(db_name: str) -> Registry:
-    """Get registry for a database, with validation."""
+@contextmanager
+def db_env(db_name, action):
+    """
+    Superuser environment on ``db_name``, committed on exit.
+
+    Endpoints are server-wide, so the database is not the one (if any) of the
+    request. Unexpected errors are reported as "Failed to <action>".
+    """
     try:
-        return Registry(db_name)
+        with Registry(db_name).cursor() as cr:
+            yield api.Environment(cr, SUPERUSER_ID, {})
+    except HTTPException:
+        raise
     except Exception as e:
-        raise NotFound(f"Database '{db_name}' not accessible: {e}") from e
+        _logger.error("Failed to %s in %s: %s", action, db_name, e)
+        raise BadRequest(f"Failed to {action}: {e}") from e
+
+
+def get_payload_database():
+    db_name = request.glodo_payload.get("database")
+    if not db_name:
+        raise BadRequest("Missing 'database' in request payload")
+    return db_name
+
+
+def get_payload_user_id():
+    user_id = request.glodo_payload.get("user_id")
+    if not user_id:
+        raise BadRequest("Missing 'user_id' in request payload")
+    try:
+        return int(user_id)
+    except (TypeError, ValueError) as e:
+        raise BadRequest("Invalid user_id format") from e
 
 
 class GlodoCloudClient(Controller):
@@ -52,16 +76,13 @@ class GlodoCloudClient(Controller):
     )
     def ping(self, **kwargs):
         """Simple health check endpoint (unauthenticated)."""
-        instance_id, _ = get_client_config()
-        return request.make_response(
-            json.dumps(
-                {
-                    "status": "ok",
-                    "timestamp": int(time.time()),
-                    "enrolled": instance_id is not None,
-                }
-            ),
-            headers=[("Content-Type", "application/json")],
+        instance_id, _secret = get_client_config()
+        return request.make_json_response(
+            {
+                "status": "ok",
+                "timestamp": int(time.time()),
+                "enrolled": instance_id is not None,
+            }
         )
 
     @route(
@@ -80,86 +101,57 @@ class GlodoCloudClient(Controller):
         - Instance-level information (Odoo version, etc.)
         - List of databases with module info and CLOC breakdown
         """
-        # payload available via request.glodo_payload if needed
-
-        # Instance-level info
-        result = {
-            "instance": {
-                "odoo_version": odoo.release.version,
-                "server_version_info": list(odoo.release.version_info),
-            },
-            "databases": [],
-        }
-
-        # Discover databases
         try:
             all_dbs = list_dbs(force=True)
-        except Exception as e:
+        except psycopg2.Error as e:
             _logger.warning("Could not list databases: %s", e)
             all_dbs = []
 
-        # Gather info for each compatible database
-        for db_name in all_dbs:
-            db_info = self._get_database_info(db_name)
-            if db_info:
-                result["databases"].append(db_info)
-
-        return request.make_response(
-            json.dumps(result),
-            headers=[("Content-Type", "application/json")],
+        databases = [self._get_database_info(db_name) for db_name in all_dbs]
+        return request.make_json_response(
+            {
+                "instance": {
+                    "odoo_version": release.version,
+                    "server_version_info": list(release.version_info),
+                },
+                "databases": [info for info in databases if info],
+            }
         )
 
-    def _get_database_info(self, db_name: str) -> dict:
-        """Gather information about a specific database."""
+    def _get_database_info(self, db_name: str) -> dict | None:
+        """Gather information about a database, None if it is not accessible."""
         try:
-            registry = Registry(db_name)
-            with registry.cursor() as cr:
-                env = api.Environment(cr, SUPERUSER_ID, {})
-
-                # Count users
-                user_count = env["res.users"].search_count(
-                    [
-                        ("share", "=", False),
-                        ("active", "=", True),
-                    ]
-                )
-
-                # Enterprise subscription metadata, when present.
-                ICP = env["ir.config_parameter"].sudo()
-                expiration_date = ICP.get_param("database.expiration_date")
-                expiration_reason = ICP.get_param("database.expiration_reason")
-
-                # Get installed modules
+            with db_env(db_name, "get info") as env:
+                ICP = env["ir.config_parameter"]
                 modules = env["ir.module.module"].search([("state", "=", "installed")])
-                module_list = [
-                    {
-                        "name": m.name,
-                        "version": m.installed_version or "",
-                    }
-                    for m in modules
-                ]
-
-                try:
-                    cl = CustomCloc()
-                    cl.count_env(env)
-                    cloc_data = cl.summary()
-                except Exception as e:
-                    cloc_data = {"error": str(e)}
-
-                db_info = {
+                return {
                     "name": db_name,
-                    "user_count": user_count,
-                    "expiration_date": expiration_date or None,
-                    "expiration_reason": expiration_reason or None,
-                    "installed_modules": module_list,
-                    "cloc": cloc_data,
+                    "user_count": env["res.users"].search_count(
+                        [("share", "=", False)]
+                    ),
+                    # Enterprise subscription metadata, when present.
+                    "expiration_date": ICP.get_str("database.expiration_date") or None,
+                    "expiration_reason": ICP.get_str("database.expiration_reason")
+                    or None,
+                    "installed_modules": [
+                        {"name": m.name, "version": m.installed_version or ""}
+                        for m in modules
+                    ],
+                    "cloc": self._get_cloc(env),
                 }
-
-                return db_info
-
-        except Exception as e:
-            _logger.warning("Could not get info for database %s: %s", db_name, e)
+        except BadRequest:
+            # Already logged, skip the database
             return None
+
+    def _get_cloc(self, env) -> dict:
+        try:
+            cloc = CustomCloc()
+            cloc.count_env(env)
+            return cloc.summary()
+        # A CLOC failure must not hide the rest of the database info
+        except Exception as e:  # noqa: BLE001
+            _logger.warning("CLOC failed for %s: %s", env.cr.dbname, e)
+            return {"error": str(e)}
 
     @route(
         "/glodo_cloud/users",
@@ -175,48 +167,30 @@ class GlodoCloudClient(Controller):
 
         Payload: {"database": "db_name"}
         """
-        payload = getattr(request, "glodo_payload", {})
-        db_name = payload.get("database")
+        db_name = get_payload_database()
 
-        if not db_name:
-            raise BadRequest("Missing 'database' in request payload")
-
-        try:
-            registry = Registry(db_name)
-            with registry.cursor() as cr:
-                env = api.Environment(cr, SUPERUSER_ID, {})
-
-                users = (
-                    env["res.users"]
-                    .with_context(active_test=False)
-                    .search([("share", "=", False)])
-                )
-
-                user_list = [
-                    {
-                        "id": user.id,
-                        "login": user.login,
-                        "name": user.name,
-                        "email": user.email or None,
-                        "active": user.active,
-                        "share": user.share,
-                        "last_login": user.login_date.isoformat(
-                            sep=" ", timespec="seconds"
-                        )
-                        if user.login_date
-                        else None,
-                    }
-                    for user in users
-                ]
-
-            return request.make_response(
-                json.dumps({"database": db_name, "users": user_list}),
-                headers=[("Content-Type", "application/json")],
+        with db_env(db_name, "get users") as env:
+            users = (
+                env["res.users"]
+                .with_context(active_test=False)
+                .search([("share", "=", False)])
             )
+            user_list = [
+                {
+                    "id": user.id,
+                    "login": user.login,
+                    "name": user.name,
+                    "email": user.email or None,
+                    "active": user.active,
+                    "share": user.share,
+                    "last_login": user.login_date.isoformat(sep=" ", timespec="seconds")
+                    if user.login_date
+                    else None,
+                }
+                for user in users
+            ]
 
-        except Exception as e:
-            _logger.error("Failed to get users for %s: %s", db_name, e)
-            raise BadRequest(f"Failed to get users: {e}") from e
+        return request.make_json_response({"database": db_name, "users": user_list})
 
     @route(
         "/glodo_cloud/become",
@@ -234,58 +208,29 @@ class GlodoCloudClient(Controller):
 
         Creates a session for the specified user and redirects to /odoo.
         """
-        payload = getattr(request, "glodo_payload", {})
-        db_name = payload.get("database")
-        user_id = payload.get("user_id")
+        db_name = get_payload_database()
+        user_id = get_payload_user_id()
 
-        if not db_name:
-            raise BadRequest("Missing 'database' in request payload")
-        if not user_id:
-            raise BadRequest("Missing 'user_id' in request payload")
+        with db_env(db_name, "validate user") as env:
+            user = env["res.users"].browse(user_id)
+            if not user.exists():
+                raise NotFound(f"User {user_id} not found")
+            if not user.active:
+                raise Forbidden("Cannot become an inactive user")
+            if user.share:
+                raise Forbidden("Cannot become a portal/public user")
 
-        try:
-            user_id = int(user_id)
-        except (TypeError, ValueError) as e:
-            raise BadRequest("Invalid user_id format") from e
+            login = user.login
+            session_token = user._compute_session_token(request.session.sid)
 
-        # Validate user exists and is suitable
-        try:
-            registry = Registry(db_name)
-            with registry.cursor() as cr:
-                env = api.Environment(cr, SUPERUSER_ID, {})
-                user = env["res.users"].browse(user_id)
-
-                if not user.exists():
-                    raise NotFound(f"User {user_id} not found")
-                if not user.active:
-                    raise Forbidden("Cannot become an inactive user")
-                if user.share:
-                    raise Forbidden("Cannot become a portal/public user")
-
-                login = user.login
-
-        except (NotFound, Forbidden):
-            raise
-        except Exception as e:
-            _logger.error("Failed to validate user %s in %s: %s", user_id, db_name, e)
-            raise BadRequest(f"Failed to validate user: {e}") from e
-
-        # Create session for the user
-        request.session.db = db_name
-        request.session.uid = user_id
-        request.session.login = login
-
-        # Compute session token
-        try:
-            registry = Registry(db_name)
-            with registry.cursor() as cr:
-                env = api.Environment(cr, user_id, {})
-                user = env["res.users"].browse(user_id)
-                request.session.session_token = user._compute_session_token(
-                    request.session.sid
-                )
-        except Exception as e:
-            _logger.warning("Could not compute session token: %s", e)
+        # Not odoo.http.session.finalize(): it rotates the session, which needs
+        # request.env, and that is missing when the request has no database.
+        request.session.update(
+            db=db_name,
+            uid=user_id,
+            login=login,
+            session_token=session_token,
+        )
 
         _logger.info(
             "Glodo Cloud: Become user %s (ID: %d) in database %s",
@@ -310,65 +255,35 @@ class GlodoCloudClient(Controller):
 
         Payload: {"database": "db_name", "user_id": 5, "action": "archive|unarchive"}
         """
-        payload = getattr(request, "glodo_payload", {})
-        db_name = payload.get("database")
-        user_id = payload.get("user_id")
-        action = payload.get("action")
-
-        if not db_name:
-            raise BadRequest("Missing 'database' in request payload")
-        if not user_id:
-            raise BadRequest("Missing 'user_id' in request payload")
+        db_name = get_payload_database()
+        user_id = get_payload_user_id()
+        action = request.glodo_payload.get("action")
         if action not in ("archive", "unarchive"):
             raise BadRequest("Invalid action. Must be 'archive' or 'unarchive'")
+        if user_id == SUPERUSER_ID:
+            raise Forbidden("Cannot modify system/admin users")
 
-        try:
-            user_id = int(user_id)
-        except (TypeError, ValueError) as e:
-            raise BadRequest("Invalid user_id format") from e
+        active = action == "unarchive"
+        with db_env(db_name, f"{action} user") as env:
+            user = env["res.users"].browse(user_id)
+            if not user.exists():
+                raise NotFound(f"User {user_id} not found")
+            user.active = active
+            login = user.login
 
-        try:
-            registry = Registry(db_name)
-            with registry.cursor() as cr:
-                env = api.Environment(cr, SUPERUSER_ID, {})
+        _logger.info(
+            "Glodo Cloud: User %s (ID: %d) %sd in database %s",
+            login,
+            user_id,
+            action,
+            db_name,
+        )
 
-                user = env["res.users"].with_context(active_test=False).browse(user_id)
-
-                if not user.exists():
-                    raise NotFound(f"User {user_id} not found")
-
-                # Don't allow archiving admin
-                if user_id == 1:
-                    raise Forbidden("Cannot modify system/admin users")
-
-                new_active = action == "unarchive"
-                user.write({"active": new_active})
-                # We need explicit commit because we're using a raw cursor
-                # from a different database context than the HTTP request
-                env.cr.commit()  # pylint: disable=invalid-commit
-
-                _logger.info(
-                    "Glodo Cloud: User %s (ID: %d) %s in database %s",
-                    user.login,
-                    user_id,
-                    "unarchived" if new_active else "archived",
-                    db_name,
-                )
-
-            return request.make_response(
-                json.dumps(
-                    {
-                        "success": True,
-                        "database": db_name,
-                        "user_id": user_id,
-                        "active": new_active,
-                    }
-                ),
-                headers=[("Content-Type", "application/json")],
-            )
-
-        except (NotFound, Forbidden):
-            raise
-        except Exception as e:
-            _logger.error("Failed to %s user %s in %s: %s", action, user_id, db_name, e)
-            raise BadRequest(f"Failed to {action} user: {e}") from e
+        return request.make_json_response(
+            {
+                "success": True,
+                "database": db_name,
+                "user_id": user_id,
+                "active": active,
+            }
+        )
